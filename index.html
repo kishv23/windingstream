@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WindStream — IoT Winding-Line Telemetry &amp; Real-Time OEE</title>
+<meta name="description" content="A real-time IoT data pipeline for film-capacitor winding machines: streaming telemetry, windowed aggregation, live OEE and predictive maintenance.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header>
+  <div class="hd">
+    <div class="brand">
+      <div class="logo">≋</div>
+      <div><h1>WindStream</h1><p>IoT Winding-Line Telemetry &amp; Real-Time OEE</p></div>
+    </div>
+    <span class="pill">MQTT · stream · OEE</span>
+    <div class="spacer"></div>
+    <span class="pill" id="streamStat">streaming</span>
+    <div class="live"><span class="dot"></span><span>live</span></div>
+  </div>
+  <nav>
+    <button class="tab active" data-s="live">◉ Live Line</button>
+    <button class="tab" data-s="pipeline">≋ Stream Pipeline</button>
+    <button class="tab" data-s="oee">▰ OEE</button>
+    <button class="tab" data-s="maint">⚙ Predictive Maint.</button>
+    <button class="tab" data-s="windows">⊞ Windows</button>
+    <button class="tab" data-s="schema">▤ Topics &amp; Schema</button>
+  </nav>
+</header>
+<div class="wrap">
+
+  <!-- LIVE -->
+  <section id="live" class="active">
+    <div class="banner">
+      Live telemetry from the winding fleet — web <b>tension</b> (cN), <b>speed</b> (m/min), film <b>temp</b>, spindle <b>vibration</b> (mm/s) — streaming at 0.5 Hz per machine. Readings update every 2 s. Watch <b>WM-05</b>: its vibration is creeping up.
+    </div>
+    <div class="grid g4" style="margin-bottom:16px">
+      <div class="kpi"><div class="bar" style="background:var(--ok)"></div><div class="label">Machines running</div><div class="val" id="l_running">—</div></div>
+      <div class="kpi"><div class="bar" style="background:var(--accent)"></div><div class="label">Fleet OEE</div><div class="val" id="l_oee">—</div></div>
+      <div class="kpi"><div class="bar" style="background:var(--info)"></div><div class="label">Layers wound</div><div class="val" id="l_layers">—</div></div>
+      <div class="kpi"><div class="bar" style="background:var(--bad)"></div><div class="label">Lowest health</div><div class="val" id="l_health">—</div></div>
+    </div>
+    <div id="liveGrid"></div>
+  </section>
+
+  <!-- PIPELINE -->
+  <section id="pipeline">
+    <h2 class="sec">Streaming ingestion pipeline</h2>
+    <p class="sub">Edge sensors publish to an MQTT broker; a stream processor parses, enriches and windows the data into a time-series store, which serves live OEE and alerts over a websocket. Backpressure-aware, exactly-once into the store.</p>
+    <div class="grid g4" style="margin-bottom:16px">
+      <div class="kpi"><div class="bar" style="background:var(--accent)"></div><div class="label">Messages ingested</div><div class="val" id="p_msgs">—</div></div>
+      <div class="kpi"><div class="bar" style="background:var(--info)"></div><div class="label">Ingest rate</div><div class="val" id="p_rate">—</div></div>
+      <div class="kpi"><div class="bar" style="background:var(--warn)"></div><div class="label">End-to-end lag</div><div class="val" id="p_lag">—</div></div>
+      <div class="kpi"><div class="bar" style="background:var(--ok)"></div><div class="label">Uptime</div><div class="val" id="p_uptime">—</div></div>
+    </div>
+    <div class="card" style="margin-bottom:16px"><h3>Pipeline topology</h3><p class="hint">edge → broker → stream processor → time-series store → serving</p><div class="flow" id="flow"></div></div>
+    <div class="grid g2">
+      <div class="card"><h3>Throughput</h3><p class="hint">messages per tick</p><div id="chTput"></div></div>
+      <div class="card"><h3>Processing lag</h3><p class="hint">ingest → serve latency vs SLA</p><div id="chLag"></div></div>
+    </div>
+  </section>
+
+  <!-- OEE -->
+  <section id="oee">
+    <h2 class="sec">Overall Equipment Effectiveness</h2>
+    <p class="sub">OEE = Availability × Performance × Quality, computed live from the stream. Click a gauge to break a machine down into the waterfall and the six big losses.</p>
+    <div id="oeeGauges"></div>
+    <div class="grid g2" style="margin-bottom:16px">
+      <div class="card"><h3 id="oeeTitle">OEE breakdown</h3><p class="hint">100% → availability → performance → quality → OEE</p><div id="oeeWaterfall"></div></div>
+      <div class="card"><h3>Six big losses</h3><p class="hint">where the OEE went (%)</p><div id="oeeLosses"></div></div>
+    </div>
+    <div class="card"><h3>Fleet OEE</h3><div class="scroll"><table id="oeeTable"></table></div></div>
+  </section>
+
+  <!-- MAINT -->
+  <section id="maint">
+    <h2 class="sec">Predictive maintenance</h2>
+    <p class="sub">Spindle vibration is the leading indicator of bearing wear. We track the trend per machine, score health, and forecast remaining useful life (RUL) to the ISO-10816 alarm band — so maintenance is scheduled before a web break, not after.</p>
+    <div class="grid g3" style="margin-bottom:16px">
+      <div class="kpi"><div class="bar" style="background:var(--bad)"></div><div class="label">Machines at risk</div><div class="val" id="pm_risk">—</div></div>
+      <div class="kpi"><div class="bar" style="background:var(--warn)"></div><div class="label">Soonest RUL</div><div class="val" id="pm_rul">—</div></div>
+      <div class="kpi"><div class="bar" style="background:var(--info)"></div><div class="label">Needs attention</div><div class="val" id="pm_worst">—</div></div>
+    </div>
+    <div id="pmSelect"></div>
+    <div class="grid g23">
+      <div class="card"><h3 id="pmTitle">Vibration trend</h3><p class="hint">mm/s RMS vs warn / alarm bands</p><div id="pmChart"></div></div>
+      <div class="card"><h3>Recommendation</h3><div id="pmRec"></div></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h3>Fleet health</h3><div class="scroll"><table id="pmTable"></table></div></div>
+  </section>
+
+  <!-- WINDOWS -->
+  <section id="windows">
+    <h2 class="sec">Windowed aggregation</h2>
+    <p class="sub">Raw readings are noisy and high-volume. Tumbling 60-second windows roll them into count/avg/min/max/σ aggregates that every downstream consumer (OEE, alerts) reads instead of the raw stream — cheaper, smoother, and late-data aware.</p>
+    <div class="grid g23">
+      <div class="card"><h3>Recent window aggregates — tension</h3><p class="hint">per machine, per window</p><div class="scroll"><table id="winTable"></table></div></div>
+      <div class="card"><h3>Window config</h3><div id="winMeta"></div></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h3>Readings per window</h3><p class="hint">throughput into each tumbling window</p><div id="winThroughput"></div></div>
+  </section>
+
+  <!-- SCHEMA -->
+  <section id="schema">
+    <h2 class="sec">Topics &amp; time-series schema</h2>
+    <p class="sub">The contract between the edge and the platform: one MQTT topic per machine, a tall time-series table, and continuous aggregates with retention tiers.</p>
+    <div class="card" style="margin-bottom:16px"><h3>Lineage</h3><div class="lineage" id="schLineage"></div></div>
+    <div class="grid g2">
+      <div class="card"><h3>MQTT topics</h3><div class="scroll"><table id="schTopics"></table></div></div>
+      <div class="card"><h3>winding_ts schema</h3><div class="scroll"><table id="schCols"></table></div></div>
+    </div>
+  </section>
+
+  <p class="foot" id="footer"></p>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
