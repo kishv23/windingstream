@@ -1,0 +1,11 @@
+{
+  "name": "windstream",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Real-time IoT data pipeline for film-capacitor winding machines — streaming telemetry, windowed aggregation, live OEE and predictive maintenance.",
+  "type": "module",
+  "scripts": { "dev": "npx serve -l 3000 .", "start": "npx serve .", "test": "node --test" },
+  "keywords": ["data-engineering","iot","streaming","mqtt","oee","predictive-maintenance","time-series","manufacturing"],
+  "author": "Kishorekumar",
+  "license": "MIT"
+}
